@@ -64,15 +64,21 @@ function remainingUsd(source: FundingSource, refFxRate: number): number {
  * padre vuelve a cargar presupuesto propio (sin desglosar en hijos), ese
  * monto no se vería reflejado acá — sólo en los totales de /presupuesto.
  */
-function computeUncommittedForecastByMonth(params: {
+export interface UncommittedForecastEntry {
+  categoryId: string;
+  amountUsd: number;
+}
+
+export function computeUncommittedForecastByMonth(params: {
   categories: Category[];
   financialsByCategory: Map<string, CategoryFinancials>;
   plan: BudgetCashflowPlanEntry[];
   refFxRate: number;
   currentMonthKey: string;
-}): Map<string, number> {
+}): { byMonth: Map<string, number>; byMonthAndCategory: Map<string, UncommittedForecastEntry[]> } {
   const { categories, financialsByCategory, plan, refFxRate, currentMonthKey } = params;
   const result = new Map<string, number>();
+  const detail = new Map<string, UncommittedForecastEntry[]>();
 
   const planByCategory = new Map<string, Map<string, number>>();
   for (const entry of plan) {
@@ -110,16 +116,25 @@ function computeUncommittedForecastByMonth(params: {
     const futureEntries = [...categoryPlan.entries()].filter(([month]) => month >= currentMonthKey);
     const sumFuture = futureEntries.reduce((sum, [, amount]) => sum + amount, 0);
 
+    function addDetail(month: string, amountUsd: number) {
+      if (!detail.has(month)) detail.set(month, []);
+      detail.get(month)!.push({ categoryId, amountUsd });
+    }
+
     if (sumFuture > 0) {
       for (const [month, amount] of futureEntries) {
-        addToMap(result, month, uncommittedUsd * (amount / sumFuture));
+        const share = uncommittedUsd * (amount / sumFuture);
+        addToMap(result, month, share);
+        addDetail(month, share);
       }
     } else {
-      addToMap(result, nextMonthKey(currentMonthKey), uncommittedUsd);
+      const month = nextMonthKey(currentMonthKey);
+      addToMap(result, month, uncommittedUsd);
+      addDetail(month, uncommittedUsd);
     }
   }
 
-  return result;
+  return { byMonth: result, byMonthAndCategory: detail };
 }
 
 export function computeCashFlow(params: {
@@ -160,7 +175,7 @@ export function computeCashFlow(params: {
     }
   }
 
-  const uncommittedForecastByMonth = computeUncommittedForecastByMonth({
+  const { byMonth: uncommittedForecastByMonth } = computeUncommittedForecastByMonth({
     categories,
     financialsByCategory,
     plan,

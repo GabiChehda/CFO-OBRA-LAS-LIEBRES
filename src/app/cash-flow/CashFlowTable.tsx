@@ -9,6 +9,7 @@ export interface MonthDetail {
   payments: { id: string; description: string; categoryName: string; amount: number; amountUsd: number; currency: CurrencyCode }[];
   installments: { id: string; description: string; categoryName: string; dueDate: string; amount: number; currency: CurrencyCode }[];
   planEntries: { categoryName: string; amount: number; currency: CurrencyCode }[];
+  uncommittedForecast: { categoryName: string; amountUsd: number }[];
 }
 
 export function CashFlowTable({ rows, monthDetails }: { rows: CashFlowRow[]; monthDetails: Record<string, MonthDetail> }) {
@@ -39,7 +40,12 @@ export function CashFlowTable({ rows, monthDetails }: { rows: CashFlowRow[]; mon
             rows.map((row) => {
               const isOpen = expanded === row.month;
               const detail = monthDetails[row.month];
-              const hasDetail = detail && (detail.payments.length > 0 || detail.installments.length > 0 || detail.planEntries.length > 0);
+              const hasDetail =
+                detail &&
+                (detail.payments.length > 0 ||
+                  detail.installments.length > 0 ||
+                  detail.planEntries.length > 0 ||
+                  detail.uncommittedForecast.length > 0);
               return (
                 <>
                   <tr
@@ -72,7 +78,7 @@ export function CashFlowTable({ rows, monthDetails }: { rows: CashFlowRow[]; mon
                         {!hasDetail ? (
                           <p className="text-xs text-slate-400">Sin pagos, cuotas ni plan original en este mes.</p>
                         ) : (
-                          <div className="grid gap-4 md:grid-cols-3">
+                          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                             <DetailList title="Pagos reales">
                               {detail.payments.map((p) => (
                                 <li key={p.id} className="flex justify-between gap-2">
@@ -108,6 +114,14 @@ export function CashFlowTable({ rows, monthDetails }: { rows: CashFlowRow[]; mon
                                   <span className="whitespace-nowrap tabular-nums text-slate-800">
                                     {formatAmount(e.amount, e.currency)}
                                   </span>
+                                </li>
+                              ))}
+                            </DetailList>
+                            <DetailList title="Forecast no comprometido">
+                              {detail.uncommittedForecast.map((e, idx) => (
+                                <li key={idx} className="flex justify-between gap-2">
+                                  <span className="text-slate-600">{e.categoryName}</span>
+                                  <span className="whitespace-nowrap tabular-nums text-blue-700">{formatUsd(e.amountUsd)}</span>
                                 </li>
                               ))}
                             </DetailList>

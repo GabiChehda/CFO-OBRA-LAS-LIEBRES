@@ -1,5 +1,11 @@
 import { loadProjectData } from "@/lib/data";
-import { computeAllCategoryFinancials, computeCashFlow, computePeakFundingGap, monthLabel } from "@/lib/finance";
+import {
+  computeAllCategoryFinancials,
+  computeCashFlow,
+  computePeakFundingGap,
+  computeUncommittedForecastByMonth,
+  monthLabel,
+} from "@/lib/finance";
 import { CashFlowChart } from "@/components/charts/CashFlowChart";
 import { CashFlowTable, type MonthDetail } from "./CashFlowTable";
 
@@ -16,6 +22,7 @@ export default async function CashFlowPage() {
     data.installmentsByCommitmentId,
     data.project
   );
+  const today = new Date();
   const cashFlow = computeCashFlow({
     categories: data.categories,
     financialsByCategory: financials,
@@ -25,8 +32,19 @@ export default async function CashFlowPage() {
     payments: data.payments,
     fundingSources: data.fundingSources,
     refFxRate: data.project.current_fx_rate,
+    today,
   });
   const peakGap = computePeakFundingGap(cashFlow);
+  // Mismo cálculo que usa computeCashFlow puertas adentro — se repite acá
+  // (función pura, barata) para poder desglosar el "forecast no comprometido"
+  // por rubro en el detalle mensual, algo que computeCashFlow no expone.
+  const { byMonthAndCategory: uncommittedForecastDetail } = computeUncommittedForecastByMonth({
+    categories: data.categories,
+    financialsByCategory: financials,
+    plan: data.cashflowPlan,
+    refFxRate: data.project.current_fx_rate,
+    currentMonthKey: monthKey(today.toISOString()),
+  });
 
   const categoryLabel = new Map<string, string>();
   for (const c of data.categories) {
@@ -42,7 +60,7 @@ export default async function CashFlowPage() {
   // cuotas comprometidas y qué líneas del plan original caen en ese mes.
   const monthDetails: Record<string, MonthDetail> = {};
   function detailFor(month: string): MonthDetail {
-    if (!monthDetails[month]) monthDetails[month] = { payments: [], installments: [], planEntries: [] };
+    if (!monthDetails[month]) monthDetails[month] = { payments: [], installments: [], planEntries: [], uncommittedForecast: [] };
     return monthDetails[month];
   }
 
@@ -79,6 +97,15 @@ export default async function CashFlowPage() {
       amount: entry.planned_amount,
       currency: entry.currency,
     });
+  }
+
+  for (const [month, entries] of uncommittedForecastDetail) {
+    for (const entry of entries) {
+      detailFor(month).uncommittedForecast.push({
+        categoryName: categoryLabel.get(entry.categoryId) ?? "—",
+        amountUsd: entry.amountUsd,
+      });
+    }
   }
 
   return (
