@@ -56,7 +56,7 @@ export function NuevoPagoButton(props: PaymentFormOptions) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-20 right-4 z-40 rounded-full bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-900/20 md:bottom-6 md:right-6"
+        className="fixed bottom-20 right-20 z-40 rounded-full bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-900/20 md:bottom-6 md:right-24"
       >
         + Nuevo pago
       </button>
